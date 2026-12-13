@@ -115,3 +115,23 @@ fitted.afex_aov <- function(
     return(setNames(mv[[values_colname]], rownames(mv)))
   }
 }
+
+#' Extract Residuals from \code{mixed} Objects
+#'
+#' Extract residuals from the full model fitted by \code{\link{mixed}}.
+#'
+#' @param object A \code{mixed} object.
+#' @param ... Additional arguments passed to the residuals method of the full model.
+#' @return The residuals of the full fitted model.
+#' @examples
+#' fit <- mixed(
+#'   Reaction ~ Days + (Days | Subject),
+#'   data = lme4::sleepstudy,
+#'   method = "S"
+#' )
+#' day <- stats::model.frame(fit$full_model)$Days
+#' stats::qqnorm(residuals(fit)[day == 0])
+#' @export
+residuals.mixed <- function(object, ...) {
+  residuals(object$full_model, ...)
+}

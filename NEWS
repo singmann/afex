@@ -1,6 +1,6 @@
 Changes in afex Version 1.6-x (2026-xx-xx)
 Significant User Visible Changes and New Features
- o 
+ o residuals() now works with mixed() model objects [GH issue #116].
 
 Bugfixes
  o fixed afex_plot()'s oneway_plot, if used with multiple geoms but no specified data_arg.

@@ -66,3 +66,18 @@ test_that("Fitted", {
   expect_is(fitted(mixed, append = TRUE), "data.frame")
   expect_is(fitted(between, append = TRUE), "data.frame")
 })
+
+test_that("residuals from mixed models use the full fitted model", {
+  fit <- afex::mixed(
+    Reaction ~ Days + (Days | Subject),
+    data = lme4::sleepstudy,
+    method = "S",
+    progress = FALSE
+  )
+
+  expect_identical(residuals(fit), residuals(fit$full_model))
+  expect_identical(
+    residuals(fit, type = "pearson", scaled = TRUE),
+    residuals(fit$full_model, type = "pearson", scaled = TRUE)
+  )
+})

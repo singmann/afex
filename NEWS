@@ -4,6 +4,7 @@ Significant User Visible Changes and New Features
 
 Bugfixes
  o fixed afex_plot()'s oneway_plot, if used with multiple geoms but no specified data_arg.
+ o mixed() with all_fit = TRUE now accepts a control object defined by the caller (GH issue #122).
 
 Changes in afex Version 1.5-x (2025-08-24)
 Significant User Visible Changes and New Features

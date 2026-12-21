@@ -607,6 +607,10 @@ mixed <- function(
     }
     return(out)
   }
+  if (all_fit && "control" %in% names(dots)) {
+    # Keep the evaluated control available when allFit() refits the model.
+    mf["control"] <- dots["control"]
+  }
   if ("family" %in% names(mf)) {
     if (!(method[1] %in% c("LRT", "PB"))) {
       stop("GLMMs can only be estimated with 'LRT' or 'PB'.", call. = FALSE)

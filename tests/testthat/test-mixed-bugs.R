@@ -10,6 +10,36 @@ test_that("all_fit = TRUE works with emmeans", {
   expect_is(emmeans::emmeans(m1, "Machine"), "emmGrid")
 })
 
+test_that("all_fit uses locally defined optimizer controls", {
+  data <- transform(lme4::sleepstudy, Days = Days - mean(Days))
+  saved_control <- lme4::lmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(maxfun = 50000)
+  )
+  fit <- mixed(
+    Reaction ~ Days + (1 | Subject),
+    data = data,
+    method = "LRT",
+    all_fit = TRUE,
+    control = saved_control,
+    progress = FALSE
+  )
+  reference <- mixed(
+    Reaction ~ Days + (1 | Subject),
+    data = data,
+    method = "LRT",
+    all_fit = TRUE,
+    control = lme4::lmerControl(
+      optimizer = "bobyqa",
+      optCtrl = list(maxfun = 50000)
+    ),
+    progress = FALSE
+  )
+
+  expect_equal(fit$anova_table, reference$anova_table)
+  expect_equal(attr(fit, "all_fit_logLik"), attr(reference, "all_fit_logLik"))
+})
+
 test_that("inverse.gaussian works", {
   ## see: https://github.com/singmann/afex/issues/74
   skip_if_not_installed("statmod")

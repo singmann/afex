@@ -136,6 +136,16 @@
 #' do fully interact with all between-subject factors and covariates. This is
 #' essentially identical to the behavior of SPSS's \code{glm} function.
 #'
+#' With the native pipe (\code{|>}, R 4.1.0 or later), name the \code{id} and
+#' \code{dv} arguments to \code{aov_ez()}. R passes the data on the left of
+#' the pipe to the \code{data} argument.
+#' \preformatted{
+#' subset(afex::obk.long, gender == "F") |>
+#'   afex::aov_ez(
+#'     id = "id", dv = "value", between = "treatment", within = c("phase", "hour")
+#'   )
+#' }
+#'
 #' The \code{formula}s for \code{aov_car} or \code{aov_4} must contain a single
 #' \code{Error} term specifying the \code{ID} column and potential
 #' within-subject factors (you can use \code{\link{mixed}} for running

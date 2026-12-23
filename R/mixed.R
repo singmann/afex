@@ -1381,29 +1381,38 @@ anova.mixed <- function(
 }
 
 
+get_mixed_full_model <- function(object, warn_nested = FALSE) {
+  full_model_name <- names(object)[[2]]
+  if (
+    inherits(object[[full_model_name]], "merMod") ||
+      is_lmerTest_class(object[[full_model_name]])
+  ) {
+    return(object[[full_model_name]])
+  } else if (
+    inherits(object[[full_model_name]][[1]], "merMod") ||
+      is_lmerTest_class(object[[full_model_name]][[1]])
+  ) {
+    if (warn_nested) {
+      message("emmeans are based on full model which includes all effects.")
+    }
+    return(object[[full_model_name]][[length(object[[full_model_name]])]])
+  } else {
+    stop("Cannot find 'merMod' object in ", full_model_name, " slot.")
+  }
+}
+
+#' @method terms mixed
+#' @export
+terms.mixed <- function(x, ...) {
+  terms(get_mixed_full_model(x), ...)
+}
+
 ## support for emmeans for mixed objects:
 ## @importFrom emmeans recover_data emm_basis
 ## @method recover_data mixed
 ## @export
 recover_data.mixed <- function(object, ...) {
-  full_model_name <- names(object)[[2]]
-  if (
-    inherits(object[[full_model_name]], "merMod") |
-      is_lmerTest_class(object[[full_model_name]])
-  ) {
-    obj_use <- object[[full_model_name]]
-  } else if (
-    inherits(object[[full_model_name]][[1]], "merMod") |
-      is_lmerTest_class(object[[full_model_name]][[1]])
-  ) {
-    message("emmeans are based on full model which includes all effects.")
-    obj_use <- object[[full_model_name]][[length(object[[full_model_name]])]]
-  } else {
-    stop("Cannot find 'merMod' object in ", full_model_name, " slot.")
-  }
-  # if (is_lmerTest_class(obj_use)) {
-  #   class(obj_use) <- "lmerMod"
-  # }
+  obj_use <- get_mixed_full_model(object, warn_nested = TRUE)
   emmeans::recover_data(obj_use, ...)
 }
 
@@ -1411,22 +1420,6 @@ recover_data.mixed <- function(object, ...) {
 ## @method lsm_basis mixed
 ## @export
 emm_basis.mixed <- function(object, trms, xlev, grid, ...) {
-  full_model_name <- names(object)[[2]]
-  if (
-    inherits(object[[full_model_name]], "merMod") |
-      is_lmerTest_class(object[[full_model_name]])
-  ) {
-    obj_use <- object[[full_model_name]]
-  } else if (
-    inherits(object[[full_model_name]][[1]], "merMod") |
-      is_lmerTest_class(object[[full_model_name]][[1]])
-  ) {
-    obj_use <- object[[full_model_name]][[length(object[[full_model_name]])]]
-  } else {
-    stop("Cannot find 'merMod' object in ", full_model_name, " slot.")
-  }
-  # if (is_lmerTest_class(obj_use)) {
-  #   class(obj_use) <- "lmerMod"
-  # }
+  obj_use <- get_mixed_full_model(object)
   emmeans::emm_basis(obj_use, trms, xlev, grid, ...)
 }

@@ -333,3 +333,215 @@ test_that("emmeans with mixed & expand_re = TRUE with pre 3.0 lmerTest objects",
   expect_is(summary(t2), "data.frame")
   expect_is(summary(t3), "data.frame")
 })
+
+test_that("mixed works with scale() response and emmeans", {
+  skip_if_not_installed("emmeans")
+  data("sleepstudy", package = "lme4")
+  m_raw <- mixed(
+    Reaction ~ Days + (Days | Subject),
+    data = sleepstudy,
+    progress = FALSE
+  )
+  m_scaled <- mixed(
+    scale(Reaction) ~ Days + (Days | Subject),
+    data = sleepstudy,
+    progress = FALSE
+  )
+  expect_s3_class(terms(m_scaled), "terms")
+  expect_false(is.null(attr(terms(m_scaled), "predvars")))
+
+  rg_scaled <- emmeans::ref_grid(m_scaled)
+  expect_match(rg_scaled@misc$tran$name, "^scale\\(")
+
+  em_raw <- summary(emmeans::emmeans(
+    m_raw,
+    ~Days,
+    at = list(Days = c(0, 5))
+  ))
+  em_scaled <- summary(
+    emmeans::emmeans(m_scaled, ~Days, at = list(Days = c(0, 5))),
+    type = "response"
+  )
+  expect_equal(em_scaled$response, em_raw$emmean)
+  expect_equal(em_scaled$SE, em_raw$SE)
+
+  m_centered <- mixed(
+    scale(Reaction, scale = FALSE) ~ Days + (Days | Subject),
+    data = sleepstudy,
+    progress = FALSE
+  )
+  em_centered <- summary(
+    emmeans::emmeans(m_centered, ~Days, at = list(Days = c(0, 5))),
+    type = "response"
+  )
+  expect_equal(em_centered$response, em_raw$emmean)
+  expect_equal(em_centered$SE, em_raw$SE)
+
+  data(sk2011.1)
+  m_t2_raw <- mixed(
+    response ~ instruction * inference + (1 | id),
+    data = sk2011.1,
+    type = 2,
+    method = "LRT",
+    progress = FALSE
+  )
+  m_t2_scaled <- mixed(
+    scale(response, center = 50, scale = 10) ~
+      instruction * inference + (1 | id),
+    data = sk2011.1,
+    type = 2,
+    method = "LRT",
+    progress = FALSE
+  )
+  expect_s3_class(terms(m_t2_scaled), "terms")
+  em_t2_raw <- summary(emmeans::emmeans(m_t2_raw, ~instruction))
+  em_t2_scaled <- summary(
+    emmeans::emmeans(m_t2_scaled, ~instruction),
+    type = "response"
+  )
+  expect_equal(em_t2_scaled$response, em_t2_raw$emmean)
+  expect_equal(em_t2_scaled$SE, em_t2_raw$SE)
+})
+
+test_that("ANOVA functions work with scale() response and emmeans", {
+  skip_if_not_installed("emmeans")
+  data(obk.long)
+  a_raw <- aov_ez(
+    "id",
+    "value",
+    obk.long,
+    between = "treatment",
+    within = c("phase", "hour"),
+    fun_aggregate = mean,
+    include_aov = TRUE
+  )
+  a_ez_scaled <- aov_ez(
+    "id",
+    "value",
+    obk.long,
+    between = "treatment",
+    within = c("phase", "hour"),
+    transformation = "scale",
+    fun_aggregate = mean,
+    include_aov = TRUE
+  )
+
+  rg_ez <- emmeans::ref_grid(a_ez_scaled)
+  expect_match(rg_ez@misc$tran$name, "^scale\\(")
+
+  for (mod in c("multivariate", "univariate")) {
+    em_raw <- summary(emmeans::emmeans(a_raw, ~treatment, model = mod))
+    em_scaled <- summary(
+      emmeans::emmeans(a_ez_scaled, ~treatment, model = mod),
+      type = "response"
+    )
+    expect_equal(em_scaled$response, em_raw$emmean)
+    expect_equal(em_scaled$SE, em_raw$SE)
+  }
+
+  a_car_custom <- aov_car(
+    scale(value, center = 5, scale = 2) ~
+      treatment + Error(id / (phase * hour)),
+    data = obk.long,
+    fun_aggregate = mean
+  )
+  em_raw_mult <- summary(emmeans::emmeans(a_raw, ~treatment))
+  em_car_custom <- summary(
+    emmeans::emmeans(a_car_custom, ~treatment),
+    type = "response"
+  )
+  expect_equal(em_car_custom$response, em_raw_mult$emmean)
+  expect_equal(em_car_custom$SE, em_raw_mult$SE)
+
+  a_4_scaled <- aov_4(
+    scale(value) ~ treatment + (phase * hour | id),
+    data = obk.long,
+    fun_aggregate = mean
+  )
+  em_4_scaled <- summary(
+    emmeans::emmeans(a_4_scaled, ~treatment),
+    type = "response"
+  )
+  expect_equal(em_4_scaled$response, em_raw_mult$emmean)
+  expect_equal(em_4_scaled$SE, em_raw_mult$SE)
+
+  a_bet_raw <- aov_car(
+    value ~ treatment + Error(id),
+    data = obk.long,
+    fun_aggregate = mean
+  )
+  a_bet_centered <- aov_car(
+    scale(value, scale = FALSE) ~ treatment + Error(id),
+    data = obk.long,
+    fun_aggregate = mean
+  )
+  em_bet_raw <- summary(emmeans::emmeans(a_bet_raw, ~treatment))
+  em_bet_centered <- summary(
+    emmeans::emmeans(a_bet_centered, ~treatment),
+    type = "response"
+  )
+  expect_equal(em_bet_centered$response, em_bet_raw$emmean)
+  expect_equal(em_bet_centered$SE, em_bet_raw$SE)
+})
+
+test_that("ANOVA functions preserve non-scale outer transformations with scaled attributes", {
+  skip_if_not_installed("emmeans")
+  data(obk.long)
+  obk_prescaled <- obk.long
+  obk_prescaled$z_pos <- scale(obk_prescaled$value) + 10
+  obk_plain <- obk.long
+  obk_plain$z_pos <- as.numeric(obk_prescaled$z_pos)
+
+  for (tr in c("log", "sqrt")) {
+    a_prescaled <- aov_ez(
+      "id",
+      "z_pos",
+      obk_prescaled,
+      between = "treatment",
+      within = c("phase", "hour"),
+      transformation = tr,
+      fun_aggregate = mean
+    )
+    a_plain <- aov_ez(
+      "id",
+      "z_pos",
+      obk_plain,
+      between = "treatment",
+      within = c("phase", "hour"),
+      transformation = tr,
+      fun_aggregate = mean
+    )
+    expect_null(attr(a_prescaled, "scale_params"))
+    expect_identical(attr(a_prescaled, "transf"), tr)
+
+    em_prescaled <- summary(
+      emmeans::emmeans(a_prescaled, ~treatment),
+      type = "response"
+    )
+    em_plain <- summary(
+      emmeans::emmeans(a_plain, ~treatment),
+      type = "response"
+    )
+    expect_equal(em_prescaled$response, em_plain$response)
+    expect_equal(em_prescaled$SE, em_plain$SE)
+  }
+
+  a_shift <- aov_car(
+    scale(value) + 1 ~ treatment + Error(id / (phase * hour)),
+    data = obk.long,
+    fun_aggregate = mean
+  )
+  a_mult <- aov_car(
+    2 * scale(value) ~ treatment + Error(id / (phase * hour)),
+    data = obk.long,
+    fun_aggregate = mean
+  )
+  a_comp_log <- aov_car(
+    log(scale(value) + 10) ~ treatment + Error(id / (phase * hour)),
+    data = obk.long,
+    fun_aggregate = mean
+  )
+  expect_null(attr(a_shift, "scale_params"))
+  expect_null(attr(a_mult, "scale_params"))
+  expect_null(attr(a_comp_log, "scale_params"))
+})

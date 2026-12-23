@@ -365,6 +365,19 @@ emm_basis.afex_aov = function(
       out$misc$ylevs <- rev(attr(object, "within"))
     }
   }
-  out$misc$tran = attr(object, "transf")
+  transf <- attr(object, "transf")
+  scale_params <- attr(object, "scale_params")
+  if (!is.null(scale_params)) {
+    transf <- tryCatch(
+      emmeans::make.tran(
+        "scale",
+        y = 0,
+        center = scale_params$center,
+        scale = scale_params$scale
+      ),
+      error = function(e) transf
+    )
+  }
+  out$misc$tran = transf
   return(out)
 }

@@ -545,3 +545,21 @@ test_that("ANOVA functions preserve non-scale outer transformations with scaled 
   expect_null(attr(a_mult, "scale_params"))
   expect_null(attr(a_comp_log, "scale_params"))
 })
+
+test_that("afex_plot shows data and means on the same scale after scale()", {
+  skip_if_not_installed("emmeans")
+  skip_if_not_installed("ggplot2")
+  data(obk.long)
+  a_scaled <- aov_ez(
+    "id",
+    "value",
+    obk.long,
+    between = "treatment",
+    within = c("phase", "hour"),
+    transformation = "scale",
+    fun_aggregate = mean
+  )
+  res <- afex_plot(a_scaled, "treatment", error = "mean", return = "data")
+  raw_means <- tapply(res$data$y, res$data$treatment, mean)
+  expect_equal(res$means$y, as.vector(raw_means[res$means$treatment]))
+})

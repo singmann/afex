@@ -180,12 +180,14 @@ get_emms <- function(
 
   all_vars <- c(x, trace, panel)
   emmeans_arg$options$level <- level
+  ## the raw data of ANOVAs with scale() response are plotted on the fitted scale
+  type <- if (is.null(attr(object, "scale_params"))) "response" else "link"
   emms <- as.data.frame(do.call(
     emmeans::emmeans,
     args = c(
       object = list(object),
       specs = list(all_vars),
-      type = list("response"),
+      type = list(type),
       emmeans_arg
     )
   ))

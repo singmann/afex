@@ -387,10 +387,22 @@ aov_car <- function(
   if (length(transf) == 0) {
     transf = NULL
   }
+  scale_params <- NULL
   if (!is.null(transf)) {
     origdv <- setdiff(lhs, transf)
     dv <- paste0(transf[1], ".", origdv)
     data[[dv]] <- eval(formula[[2]], envir = data) # add transformed version
+    is_scale_call <- is.call(formula[[2]]) &&
+      (identical(formula[[2]][[1]], quote(scale)) ||
+        identical(formula[[2]][[1]], quote(base::scale)))
+    if (is_scale_call) {
+      scale_center <- attr(data[[dv]], "scaled:center")
+      scale_scale <- attr(data[[dv]], "scaled:scale")
+      scale_params <- list(
+        center = if (is.null(scale_center)) 0 else scale_center,
+        scale = if (is.null(scale_scale)) 1 else scale_scale
+      )
+    }
     vars <- vars[!(vars %in% lhs)]
   } else {
     dv <- vars[1]
@@ -832,6 +844,9 @@ aov_car <- function(
       }
     attr(afex_aov, "type") <- type
     attr(afex_aov, "transf") <- transf
+    if (!is.null(scale_params)) {
+      attr(afex_aov, "scale_params") <- scale_params
+    }
     attr(afex_aov, "incomplete_cases") <- missing_ids
     attr(afex_aov, "data_changed") <- data_changed
     afex_aov$anova_table <-
